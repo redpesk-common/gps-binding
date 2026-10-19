@@ -1,5 +1,5 @@
 Name: gps-binding
-Version: 2.0.22
+Version: 2.0.1
 Release: 1%{?dist}
 License:  APL2.0
 Summary: Gps service set to be used in the redpesk

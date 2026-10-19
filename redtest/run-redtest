@@ -3,7 +3,7 @@ set -euo pipefail
 set -x
 
 PACKAGE_NAME="gps-binding"
-RUN_REDTEST_VERSION="3"
+RUN_REDTEST_VERSION="5"
 COVERAGE=no
 
 echo "--- run-redtest version ${RUN_REDTEST_VERSION} ---"
@@ -102,15 +102,24 @@ if [[ "${COVERAGE}" == "yes" ]]; then
     "${SCRIPT_DIR}/gcov-total.sh" "${GCNO_FILES[@]}" |
         tee "${LOG_DIR}/coverage.log"
 
-    # Export all gcov metadata as RedTest logs so rp-cli/GitLab can archive it.
-    GCNO_LOG_DIR="${LOG_DIR}/gcno"
-    rm -rf "${GCNO_LOG_DIR}"
+    # Export gcov metadata and runtime data directly into the RedTest log
+    # directory so rp-cli/GitLab can retrieve them as job artifacts.
+    find "${LOG_DIR}" -maxdepth 1 -type f \( -name '*.gcno' -o -name '*.gcda' \) \
+        -delete 2>/dev/null || true
+
+    GCNO_COUNT=0
     while IFS= read -r -d '' gcno; do
-        relative_path="${gcno#${COVERAGE_DIR}/}"
-        install -Dm0644 "${gcno}" "${GCNO_LOG_DIR}/${relative_path}"
+        install -Dm0644 "${gcno}" "${LOG_DIR}/$(basename "${gcno}")"
+        ((GCNO_COUNT += 1))
     done < <(find "${COVERAGE_DIR}" -type f -name '*.gcno' -print0)
 
-    echo "--- gcov metadata exported to ${GCNO_LOG_DIR} ---"
+    GCDA_COUNT=0
+    while IFS= read -r -d '' gcda; do
+        install -Dm0644 "${gcda}" "${LOG_DIR}/$(basename "${gcda}")"
+        ((GCDA_COUNT += 1))
+    done < <(find "${COVERAGE_DIR}" -type f -name '*.gcda' -print0)
+
+    echo "--- Exported ${GCNO_COUNT} .gcno and ${GCDA_COUNT} .gcda file(s) to ${LOG_DIR} ---"
 fi
 
 ##########################
