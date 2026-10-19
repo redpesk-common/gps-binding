@@ -1,5 +1,5 @@
 Name: gps-binding
-Version: 2.0.0
+Version: 2.0.4
 Release: 1%{?dist}
 License:  APL2.0
 Summary: Gps service set to be used in the redpesk
@@ -36,8 +36,18 @@ This binding provide a gps service
 
 
 %package redtest
-Summary: redtest package (coverage build)
+Summary: redtest package
 Requires: lcov
+Requires: %{name} = %{version}-%{release}
+Requires: afb-test-py
+Requires: afb-libpython
+Requires: gpsd
+Requires: gpsd-clients
+%if %{with coverage}
+Requires: gcc
+Requires: gcovr
+%endif
+
 %description redtest
 This package contains binaries built with coverage instrumentation.
 
