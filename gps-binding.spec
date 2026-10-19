@@ -1,10 +1,12 @@
 Name: gps-binding
-Version: 2.0.4
+Version: 2.0.22
 Release: 1%{?dist}
 License:  APL2.0
 Summary: Gps service set to be used in the redpesk
 URL: https://git.ovh.iot/redpesk/redpesk-common/gps-binding
 Source: %{name}-%{version}.tar.gz
+
+%bcond_with coverage
 
 %global _afmappdir %{_prefix}/redpesk
 %global coverage_dir %{_libexecdir}/redtest/%{name}/coverage_data
@@ -18,7 +20,6 @@ BuildRequires:  pkgconfig(afb-libhelpers)
 BuildRequires:  pkgconfig(afb-libcontroller)
 BuildRequires:  pkgconfig(libsystemd) >= 222
 BuildRequires:  pkgconfig(afb-helpers4)
-BuildRequires:  lcov
 BuildRequires:  pkgconfig(libgps)
 BuildRequires:  pkgconfig(liburcu)
 
@@ -37,7 +38,6 @@ This binding provide a gps service
 
 %package redtest
 Summary: redtest package
-Requires: lcov
 Requires: %{name} = %{version}-%{release}
 Requires: afb-test-py
 Requires: afb-libpython
@@ -45,53 +45,53 @@ Requires: gpsd
 Requires: gpsd-clients
 %if %{with coverage}
 Requires: gcc
-Requires: gcovr
 %endif
 
 %description redtest
-This package contains binaries built with coverage instrumentation.
+This package contains the redtest test suite. Coverage support is disabled by
+default and can be enabled at build time with --with coverage.
 
 %prep
 %autosetup -p 1
 
 %build
-# Build (no coverage)
-mkdir build-no-coverage && cd build-no-coverage
+mkdir build && cd build
 %cmake \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DAFM_APP_DIR=%{_afmappdir} ..
-%cmake_build
-cd ..
-
-# Build coverage (with coverage flags)
-mkdir build-coverage && cd build-coverage
-%cmake \
+  -DAFM_APP_DIR=%{_afmappdir} \
+%if %{with coverage}
   -DCMAKE_BUILD_TYPE=Debug \
   -DCMAKE_C_FLAGS="--coverage -fPIC" \
   -DCMAKE_CXX_FLAGS="--coverage -fPIC" \
-  -DAFM_APP_DIR=%{coverage_dir} ..
+%else
+  -DCMAKE_BUILD_TYPE=Release \
+%endif
+  ..
+
 %cmake_build
 cd ..
 
 %install
-# Install (base package)
-cd build-no-coverage
+cd build
 %cmake_install
-cd ..
-
-# Install coverage build (for redtest package)
-cd build-coverage
-%cmake_install
-
-# Copy the coverage files (.gcno) into the coverage_data directory for redtest
-find . -name "*.gcno" -exec cp --parents {} %{buildroot}%{coverage_dir}/ \;
 cd ..
 
 # Install redtest scripts (for testing)
 install -Dm755 redtest/run-redtest %{buildroot}%{_libexecdir}/redtest/%{name}/run-redtest
+install -Dm755 redtest/gcov-total.sh %{buildroot}%{_libexecdir}/redtest/%{name}/gcov-total.sh
 install -Dm644 test/tests.py %{buildroot}%{_libexecdir}/redtest/%{name}/tests.py
 install -Dm644 test/lorient.nmea %{buildroot}%{_libexecdir}/redtest/%{name}/lorient.nmea
 
+%if %{with coverage}
+# Copy gcov metadata into the redtest package.
+mkdir -p %{buildroot}%{coverage_dir}
+cd build
+find . -name "*.gcno" -exec cp --parents {} %{buildroot}%{coverage_dir}/ \;
+cd ..
+
+# Enable coverage in the installed redtest runner.
+sed -i 's/^COVERAGE=no$/COVERAGE=yes/' \
+  %{buildroot}%{_libexecdir}/redtest/%{name}/run-redtest
+%endif
 
 %files
 %defattr(-,root,root)
@@ -103,8 +103,10 @@ install -Dm644 test/lorient.nmea %{buildroot}%{_libexecdir}/redtest/%{name}/lori
 %files redtest
 %defattr(-,root,root)
 %{_libexecdir}/redtest/%{name}/run-redtest
+%{_libexecdir}/redtest/%{name}/gcov-total.sh
 %{_libexecdir}/redtest/%{name}/tests.py
 %{_libexecdir}/redtest/%{name}/lorient.nmea
+%if %{with coverage}
 %{coverage_dir}
-
+%endif
 

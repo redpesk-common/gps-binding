@@ -1,63 +1,121 @@
 #!/bin/bash
-
-# When this script will be run, the packages your-application.rpm and your-application-redtest.rpm
-# would have been installed on the target
+set -euo pipefail
+set -x
 
 PACKAGE_NAME="gps-binding"
+RUN_REDTEST_VERSION="3"
+COVERAGE=no
 
-# Create the directory where the logs need to be
-LOG_DIR="/var/log/redtest/${PACKAGE_NAME}"
-mkdir -p ${LOG_DIR}
+echo "--- run-redtest version ${RUN_REDTEST_VERSION} ---"
+echo "--- Start test python gps binding ---"
 
-# Run your tests
-# To be filled by you! Remember, the log file needs to be in ".tap" format
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)
+PROJECT_ROOT=$(cd -- "${SCRIPT_DIR}/.." &>/dev/null && pwd)
 
-function stop_gpsd {
-    systemctl stop gpsd.service >/dev/null
-    systemctl stop gpsd.socket >/dev/null
-    pkill -9 gpsfake >/dev/null
-    pkill -9 gpsd >/dev/null
+COVERAGE_DIR="${SCRIPT_DIR}/coverage_data"
+BUILD_DIR="${PROJECT_ROOT}/build"
+INSTALLED_LIB_DIR="/usr/redpesk/${PACKAGE_NAME}/lib"
+
+# Build LD_LIBRARY_PATH dynamically.
+LIB_PATHS=()
+if [[ -d "${INSTALLED_LIB_DIR}" ]]; then
+    LIB_PATHS+=("${INSTALLED_LIB_DIR}")
+fi
+if [[ -d "${BUILD_DIR}" ]]; then
+    LIB_PATHS+=("${BUILD_DIR}")
+fi
+
+if [[ ${#LIB_PATHS[@]} -eq 0 ]]; then
+    echo "ERROR: no library path found for ${PACKAGE_NAME}" >&2
+    exit 1
+fi
+
+LD_LIBRARY_PATH_VALUE="$(
+    IFS=:
+    echo "${LIB_PATHS[*]}"
+)"
+if [[ -n "${LD_LIBRARY_PATH:-}" ]]; then
+    LD_LIBRARY_PATH_VALUE="${LD_LIBRARY_PATH_VALUE}:${LD_LIBRARY_PATH}"
+fi
+export LD_LIBRARY_PATH="${LD_LIBRARY_PATH_VALUE}"
+
+# Create the directory where logs need to be written.
+LOG_DIR="${LOG_DIR:-/var/log/redtest/${PACKAGE_NAME}}"
+if ! mkdir -p "${LOG_DIR}" 2>/dev/null || [[ ! -w "${LOG_DIR}" ]]; then
+    LOG_DIR="${PROJECT_ROOT}/logs"
+    mkdir -p "${LOG_DIR}"
+fi
+export LOG_DIR
+
+stop_gpsd() {
+    # Stop socket activation first to avoid restarting gpsd while cleaning up.
+    systemctl stop gpsd.socket >/dev/null 2>&1 || true
+    systemctl stop gpsd.service >/dev/null 2>&1 || true
+    pkill -9 gpsfake >/dev/null 2>&1 || true
+    pkill -9 gpsd >/dev/null 2>&1 || true
 }
 
-echo "-- Stopping remaining gpsd & gpsfake instances --"
+trap 'stop_gpsd || true' EXIT
+
+echo "--- Stopping remaining gpsd & gpsfake instances ---"
 stop_gpsd
 
-echo "--- Start test python gps binding ---"
-SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)
-gpsfake -S ${SCRIPT_DIR}/lorient.nmea &
-export GCOV_PREFIX=${SCRIPT_DIR}/coverage_data/
-export GCOV_PREFIX_STRIP=5
-LD_LIBRARY_PATH=${SCRIPT_DIR}/coverage_data/${PACKAGE_NAME}/lib python3 ${SCRIPT_DIR}/tests.py --tap | tee /var/log/redtest/${PACKAGE_NAME}/tests.tap 2>&1
+if [[ "${COVERAGE}" == "yes" ]]; then
+    mkdir -p "${COVERAGE_DIR}"
+    find "${COVERAGE_DIR}" -name '*.gcda' -delete 2>/dev/null || true
 
-echo "--- Killing created gpsd & gpsfake instances ---"
-stop_gpsd
+    export GCOV_PREFIX="${COVERAGE_DIR}/"
+    export GCOV_PREFIX_STRIP=5
+fi
+
+echo "--- Launching gpsfake instance ---"
+gpsfake -q -S "${SCRIPT_DIR}/lorient.nmea" &
+
+sleep 3
+
+python3 "${SCRIPT_DIR}/tests.py" --tap |
+    tee "${LOG_DIR}/gps.tap" 2>&1
 
 ##########################
 # Coverage report section
 ##########################
 
-echo "--- Generating coverage reports ---"
+if [[ "${COVERAGE}" == "yes" ]]; then
+    echo "--- Generating gcov coverage summary ---"
 
-# Clean previous coverage data
-rm -f lcov_cobertura*
-rm -rf lcov_cobertura-*
+    command -v gcov >/dev/null 2>&1 || {
+        echo "ERROR: gcov is required when coverage is enabled" >&2
+        exit 1
+    }
 
-# Generate lcov info file
-rm -f app.info app_filtered.info
-lcov --directory ${SCRIPT_DIR}/coverage_data/ --capture --output-file app.info
+    mapfile -d '' GCNO_FILES < <(
+        find "${COVERAGE_DIR}" -type f \
+            -path '*/CMakeFiles/gps-binding.dir/binding/*.gcno' \
+            -print0 | sort -z
+    )
 
-# Remove system headers and other noise
-lcov --remove app.info '/usr/*' -o app_filtered.info
+    if [[ ${#GCNO_FILES[@]} -eq 0 ]]; then
+        echo "ERROR: no gps-binding .gcno files found in ${COVERAGE_DIR}" >&2
+        exit 1
+    fi
 
-# Show coverage summary (will appear in GitLab CI logs)
-lcov --list app_filtered.info
+    "${SCRIPT_DIR}/gcov-total.sh" "${GCNO_FILES[@]}" |
+        tee "${LOG_DIR}/coverage.log"
 
-# Generate Cobertura-compatible XML for GitLab coverage
-PYTHONPATH=./lcov_cobertura-2.1.1/ python3 -m lcov_cobertura app_filtered.info -o ${LOG_DIR}/coverage.xml
+    # Export all gcov metadata as RedTest logs so rp-cli/GitLab can archive it.
+    GCNO_LOG_DIR="${LOG_DIR}/gcno"
+    rm -rf "${GCNO_LOG_DIR}"
+    while IFS= read -r -d '' gcno; do
+        relative_path="${gcno#${COVERAGE_DIR}/}"
+        install -Dm0644 "${gcno}" "${GCNO_LOG_DIR}/${relative_path}"
+    done < <(find "${COVERAGE_DIR}" -type f -name '*.gcno' -print0)
 
-echo "--- Coverage report generated at ${LOG_DIR}/ ---"
+    echo "--- gcov metadata exported to ${GCNO_LOG_DIR} ---"
+fi
 
 ##########################
-# report status
+# Report status
 ##########################
-test -f /var/log/redtest/${PACKAGE_NAME}/tests.tap && grep -viq '^not ok' /var/log/redtest/${PACKAGE_NAME}/tests.tap
+
+test -f "${LOG_DIR}/gps.tap" &&
+    grep -viq '^not ok' "${LOG_DIR}/gps.tap"
