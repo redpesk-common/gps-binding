@@ -1,8 +1,8 @@
 # GPS binding API
 
-The API exposed by the binding is : ```gps```
+The API exposed by the binding is: ```gps```
 
-The binding has been made for clients to subscribe to it, so it has only three verbs :
+The binding has been made for clients to subscribe to it, so it has only three verbs:
 
 | Verb          | Description                                       |
 |---------------|---------------------------------------------------|
@@ -18,7 +18,7 @@ gps gps_data
 
 ## subscribe/unsubscribe
 
-- Avalaible __data__ :
+- Available __data__ :
     - gps_data
 
 - Available __condition__ & __value__ :
@@ -31,31 +31,31 @@ gps gps_data
 
 - examples :
 
-Get gps_data a 10Hz
+Get gps_data at 10Hz:
 ```bash
 gps subscribe {"data" : "gps_data", "condition" : "frequency", "value" : 10}
 ```
 
-Get gps_data if there is a movement of at least 1 meter since last event
+Get gps_data if there is a movement of at least 1 meter since last event:
 ```bash
 gps subscribe {"data" : "gps_data", "condition" : "movement", "value" : 1}
 ```
 
-Get gps_data each time the speed exceeds 20 km/h
+Get gps_data each time the speed exceeds 20 km/h:
 ```bash
 gps subscribe {"data" : "gps_data", "condition" : "max_speed", "value" : 20}
 ```
 
-## JSON Answer format
+## JSON answer format
 
-Wether it's coming from a subscription or the direct call "gps_data" verb the structure of the answer is the same, values are rawly coming from the libgps, you can find a lot of information about them directly in this library.
+Wether it's coming from a subscription or a direct call to "gps_data" verb, the structure of the answer is the same. Values are rawly coming from the libgps, you can find a lot of information about them directly in this library.
 
-Here is the answered JSON content :
+Here is the answered JSON content:
 
 | Key                   | Type      | Description                                           |
 |-----------------------|-----------|-------------------------------------------------------|
 | visible satellites    | Int       | Number of visible satellites                          |
-| used satellites       | Int       | Number of satellites in used                          |
+| used satellites       | Int       | Number of satellites in use                           |
 | mode                  | Int       | Mode of fix (0 to 3)                                  |
 | latitude              | Double    | Latitude in degrees                                   |
 | longitude             | Double    | Longitude in degrees                                  |
@@ -65,7 +65,7 @@ Here is the answered JSON content :
 | heading (true north)  | Double    | Course made good (relative to true north)             |
 | timestamp             | Double    | Standard timestamp                                    |
 
-Each value from "Latitude" is also accompanied by its error value expressed in the same type and unit as this one. (ex : latitude error).
+Each value from "Latitude" is also accompanied by its error value expressed in the same type and unit (e.g. latitude error).
 
 ### JSON example
 

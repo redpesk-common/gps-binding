@@ -4,7 +4,7 @@
 
 ### GPSD initialization
 
-The GPS binding is working as a GPSD client, so we need to launch this one first of all.
+The GPS binding is working as a GPSD client, so we need to launch GPSD first.
 
 #### Using physical device
 
@@ -16,7 +16,7 @@ For further information, see official [GPSD website](https://gpsd.gitlab.io/gpsd
 
 #### Using an NMEA log
 
-You may need to kill all other GPSD processes before running a nmea log :
+You may need to kill all other GPSD processes before running an NMEA log:
 
 ##### Ubuntu
 
@@ -31,15 +31,15 @@ sudo service gpsd stop
 sudo service gpsd.socket stop
 ```
 
-Then you can launch the log playing with :
+Then you can play the log with:
 
 ```bash
 gpsfake -S {file.nmea}
 ```
 
-### Verify GPSD functioning
+### Verifying GPSD
 
-To check if GPSD is now providing expected data, you can use any GPSD client such as :
+To check if GPSD is now providing expected data, you can use any GPSD client such as:
 
 ```bash
 cgps -c
@@ -51,9 +51,9 @@ or
 xgps
 ```
 
-If GPSD is providing data as expected, you should see these data in the gui client you just opened.
+If GPSD is providing data as expected, you should see these data in the client gui you just opened.
 
-### Start GPS binding
+### Starting GPS binding
 
 #### Manually built binding
 
@@ -77,9 +77,9 @@ afb-binder \
 -vvv
 ```
 
-### Call for GPS binding API
+### Interacting with GPS binding
 
-Now that the binding is running and attached to GPSD, you can call for any verb provided by the `gps` described in the [GPS API description](./4_api_description.html) part.
+Now that the binding is running and attached to GPSD, you can call for any verb provided by the `gps` and described in the [GPS API description]({% chapter_link gps-binding.gps-api-description %}) part.
 
 #### Binding UI
 
@@ -95,7 +95,7 @@ afb-client --human 'ws://localhost:1234/api?token='
 
 ### Redpesk
 
-To run test suite on redpesk powered target, you should installed provided package:
+To run a test suite on redpesk powered target, you should installed provided package:
 
 ```bash
 dnf install gps-binding-redtest
@@ -109,13 +109,11 @@ Then launch the run-redtest script:
 
 ### Native
 
-#### Install test suite
+#### Installing the test suite
 
-In order to test the binding on host, you should install the following packages:
+In order to test the binding on host, install package `afb-test` like you did for the `gps-binding` package in [Installation]({% chapter_link gps-binding.installation %}).
 
-Install package `afb-test` like you did for the `gps-binding` package in [Installation](./2_installation.html)
-
-#### Build test version of the binding
+#### Building test version of the binding
 
 ```bash
 cd build
@@ -124,14 +122,14 @@ make
 make widget
 ```
 
-#### Start automated test suite
+#### Starting automated test suite
 
 Launch test script that will start test suite and coverage report generation.
-The script is managing :
+The script is managing:
 
-- gpsd instances cleaning
-- nmea log replay through gpsfake
-- binding test suite launch
+- gpsd instances cleaning;
+- nmea log replay through gpsfake;
+- binding test suite launch.
 
 ```bash
 ./package-test/var/run-test.sh
