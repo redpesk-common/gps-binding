@@ -48,7 +48,7 @@ gps subscribe {"data" : "gps_data", "condition" : "max_speed", "value" : 20}
 
 ## JSON answer format
 
-Wether it's coming from a subscription or a direct call to "gps_data" verb, the structure of the answer is the same. Values are rawly coming from the libgps, you can find a lot of information about them directly in this library.
+Whether it's coming from a subscription or a direct call to "gps_data" verb, the structure of the answer is the same. Values are rawly coming from the libgps, you can find a lot of information about them directly in this library.
 
 Here is the answered JSON content:
 

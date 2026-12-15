@@ -51,7 +51,7 @@ or
 xgps
 ```
 
-If GPSD is providing data as expected, you should see these data in the client gui you just opened.
+If GPSD is providing data as expected, you should see these data in the client GUI you just opened.
 
 ### Starting GPS binding
 
@@ -95,7 +95,7 @@ afb-client --human 'ws://localhost:1234/api?token='
 
 ### Redpesk
 
-To run a test suite on redpesk powered target, you should installed provided package:
+To run a test suite on a redpesk powered target, you should install the provided package:
 
 ```bash
 dnf install gps-binding-redtest
